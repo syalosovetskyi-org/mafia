@@ -99,7 +99,7 @@ class GameTypeTest {
     }
 
     @Test
-    fun `домашні правила лишилися: маньяк, 4–20 гравців, ручна кількість чорних, перша ніч у повітря`() {
+    fun `домашні правила лишилися — маньяк, 4–20 гравців, ручна кількість чорних, перша ніч у повітря`() {
         val setup = com.serg.mafia.home.Setup(
             playerCount = 6,
             names = com.serg.mafia.home.defaultNames(6),
