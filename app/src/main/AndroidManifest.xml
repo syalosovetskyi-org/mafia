@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Отчёты об ошибках в GlitchTip Сержа (serg/tasks#4077): без INTERNET личная сборка
+         копит отчёты в кэше и не отправляет их. Других сетевых запросов приложение не делает. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:allowBackup="true"
