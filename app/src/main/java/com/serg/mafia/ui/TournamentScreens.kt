@@ -601,7 +601,7 @@ fun HistoryDialog(vm: GameViewModel, onDismiss: () -> Unit) {
             context.contentResolver.openOutputStream(uri)?.use { out ->
                 out.write(json.toByteArray(Charsets.UTF_8))
             } ?: error("no stream")
-        }.isSuccess
+        }.onFailure { com.serg.mafia.crash.CrashReporter.report(it, "history.export: не записали файл експорту") }.isSuccess
         statusMsg = if (ok) exportOkMsg to true else exportErrMsg to false
     }
 
@@ -617,7 +617,10 @@ fun HistoryDialog(vm: GameViewModel, onDismiss: () -> Unit) {
         }
         statusMsg = res.fold(
             onSuccess = { (games, players) -> tr(lang, "import_ok", games, players) to true },
-            onFailure = { importErrMsg to false },
+            onFailure = {
+                com.serg.mafia.crash.CrashReporter.report(it, "history.import: не прочитали файл імпорту")
+                importErrMsg to false
+            },
         )
     }
 

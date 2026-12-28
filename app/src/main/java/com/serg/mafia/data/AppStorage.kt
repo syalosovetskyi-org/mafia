@@ -1,6 +1,8 @@
 package com.serg.mafia.data
 
 import android.content.Context
+import android.util.Log
+import com.serg.mafia.crash.CrashReporter
 import com.serg.mafia.model.Faction
 import com.serg.mafia.model.GamePlayerRecord
 import com.serg.mafia.model.GameType
@@ -35,7 +37,7 @@ class PrefsMafiaStore(context: Context) : MafiaStore {
 
     override fun loadRoster(): List<String> {
         val raw = prefs.getString(KEY_ROSTER, null) ?: return emptyList()
-        return runCatching { decodeRoster(raw) }.getOrDefault(emptyList())
+        return decodeOrBackup(KEY_ROSTER, raw, "список гравців", emptyList()) { decodeRoster(it) }
     }
 
     override fun saveRoster(names: List<String>) {
@@ -44,7 +46,17 @@ class PrefsMafiaStore(context: Context) : MafiaStore {
 
     override fun loadHistory(): List<GameRecord> {
         val raw = prefs.getString(KEY_HISTORY, null) ?: return emptyList()
-        return runCatching { decodeHistory(raw) }.getOrDefault(emptyList())
+        val decoded = decodeOrBackup(KEY_HISTORY, raw, "історія партій", null) { decodeHistoryDetailed(it) }
+            ?: return emptyList()
+        if (decoded.dropped > 0) {
+            // Частину записів не прочитали: наступне збереження перезапише їх — спершу копія.
+            val backupKey = backupCorrupt(KEY_HISTORY, raw)
+            CrashReporter.report(
+                IllegalStateException("history: ${decoded.dropped} corrupt records"),
+                "loadHistory: ${decoded.dropped} пошкоджених партій пропущено, копія сирого JSON у $backupKey",
+            )
+        }
+        return decoded.records
     }
 
     override fun saveHistory(records: List<GameRecord>) {
@@ -53,7 +65,7 @@ class PrefsMafiaStore(context: Context) : MafiaStore {
 
     override fun loadTimers(): TimerConfig {
         val raw = prefs.getString(KEY_TIMERS, null) ?: return TimerConfig()
-        return runCatching { decodeTimers(raw) }.getOrDefault(TimerConfig())
+        return decodeOrBackup(KEY_TIMERS, raw, "таймери", TimerConfig()) { decodeTimers(it) }
     }
 
     override fun saveTimers(config: TimerConfig) {
@@ -62,7 +74,32 @@ class PrefsMafiaStore(context: Context) : MafiaStore {
 
     override fun loadGameType(): GameType {
         val raw = prefs.getString(KEY_GAME_TYPE, null) ?: return GameType.DEFAULT
-        return GameType.fromCode(raw) ?: GameType.DEFAULT
+        return GameType.fromCode(raw) ?: run {
+            Log.w(TAG, "loadGameType: невідомий тип гри «$raw» у налаштуваннях — беремо ${GameType.DEFAULT}")
+            GameType.DEFAULT
+        }
+    }
+
+    /**
+     * Розібрати збережений JSON. Пошкоджений — НЕ мовчки порожнеча: спершу копія сирого
+     * рядка в окремий ключ (наступне збереження перезапише основний), звіт у GlitchTip, і лише
+     * потім [default].
+     */
+    private fun <T> decodeOrBackup(key: String, raw: String, what: String, default: T, decode: (String) -> T): T =
+        try {
+            decode(raw)
+        } catch (e: Exception) {
+            val backupKey = backupCorrupt(key, raw)
+            CrashReporter.report(e, "$what: пошкоджений JSON у $key, копія в $backupKey, починаємо з порожнього")
+            default
+        }
+
+    /** Зберегти пошкоджений рядок поруч і синхронно (commit), щоб він пережив наступний запис. */
+    private fun backupCorrupt(key: String, raw: String): String {
+        val backupKey = "${key}_corrupt_${System.currentTimeMillis()}"
+        val ok = prefs.edit().putString(backupKey, raw).commit()
+        if (!ok) Log.w(TAG, "backupCorrupt: не вдалося записати копію $key у $backupKey (${raw.length} символів)")
+        return backupKey
     }
 
     override fun saveGameType(type: GameType) {
@@ -70,6 +107,7 @@ class PrefsMafiaStore(context: Context) : MafiaStore {
     }
 
     companion object {
+        private const val TAG = "MafiaStore"
         private const val KEY_GAME_TYPE = "game_type"
         private const val PREFS_NAME = "mafia_tournament_store"
         private const val KEY_ROSTER = "roster_json"
@@ -139,7 +177,7 @@ class PrefsMafiaStore(context: Context) : MafiaStore {
             val roster = List(rosterArr.length()) { rosterArr.optString(it) }.filter { it.isNotBlank() }
             val historyArr = root.optJSONArray("history") ?: JSONArray()
             val history = (0 until historyArr.length()).mapNotNull { i ->
-                historyArr.optJSONObject(i)?.let { jsonToRecord(it) }
+                historyArr.optJSONObject(i)?.let { jsonToRecord(it, i) }
             }
             return MafiaBackup(roster = roster, history = history)
         }
@@ -157,11 +195,21 @@ class PrefsMafiaStore(context: Context) : MafiaStore {
             return arr.toString()
         }
 
-        fun decodeHistory(raw: String): List<GameRecord> {
+        fun decodeHistory(raw: String): List<GameRecord> = decodeHistoryDetailed(raw).records
+
+        /** Результат розбору історії: прочитані партії і скільки записів пропущено як пошкоджені. */
+        class DecodedHistory(val records: List<GameRecord>, val dropped: Int)
+
+        /** Кидає виняток, якщо сам масив не JSON; окремі биті партії рахує в [DecodedHistory.dropped]. */
+        fun decodeHistoryDetailed(raw: String): DecodedHistory {
             val arr = JSONArray(raw)
-            return (0 until arr.length()).mapNotNull { i ->
-                arr.optJSONObject(i)?.let { jsonToRecord(it) }
+            var dropped = 0
+            val records = (0 until arr.length()).mapNotNull { i ->
+                val record = arr.optJSONObject(i)?.let { jsonToRecord(it, i) }
+                if (record == null) dropped++
+                record
             }
+            return DecodedHistory(records, dropped)
         }
 
         private fun recordToJson(r: GameRecord): JSONObject = JSONObject().apply {
@@ -214,7 +262,15 @@ class PrefsMafiaStore(context: Context) : MafiaStore {
             put("log", logArr)
         }
 
-        private fun jsonToRecord(o: JSONObject): GameRecord? = runCatching {
+        /** Одна пошкоджена партія не валить усю історію: пропускаємо її з попередженням у лог. */
+        private fun jsonToRecord(o: JSONObject, index: Int): GameRecord? = try {
+            jsonToRecordStrict(o)
+        } catch (e: Exception) {
+            Log.w(TAG, "jsonToRecord: партія #$index (id=${o.optString("id", "?")}) пошкоджена і пропущена: ${e.javaClass.simpleName}", e)
+            null
+        }
+
+        private fun jsonToRecordStrict(o: JSONObject): GameRecord = run {
             val winnerStr = if (o.isNull("winner")) null else o.optString("winner")
             val bmName = if (o.isNull("bestMovePlayerName")) null else o.optString("bestMovePlayerName")
             val bmRoleStr = if (o.isNull("bestMovePlayerRole")) null else o.optString("bestMovePlayerRole")
@@ -275,6 +331,6 @@ class PrefsMafiaStore(context: Context) : MafiaStore {
                 players = players,
                 log = log,
             )
-        }.getOrNull()
+        }
     }
 }

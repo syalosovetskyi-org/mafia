@@ -14,6 +14,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -111,7 +112,7 @@ class MusicController(context: Context) {
                 val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (idx >= 0 && c.moveToFirst()) c.getString(idx) else null
             }
-        }.onFailure { CrashReporter.recordException(it) }.getOrNull()
+        }.onFailure { CrashReporter.report(it, "music.displayName: не прочитали назву файлу з ContentResolver") }.getOrNull()
         return (fromResolver ?: uri.lastPathSegment ?: "track").substringAfterLast('/')
     }
 
@@ -121,7 +122,7 @@ class MusicController(context: Context) {
                 uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,
             )
-        }.onFailure { CrashReporter.recordException(it) }
+        }.onFailure { CrashReporter.report(it, "music.persist: не отримали постійний доступ до файлу") }
     }
 
     /** Добавить отдельные файлы, выбранные системным диалогом. */
@@ -138,7 +139,7 @@ class MusicController(context: Context) {
     fun addFolder(treeUri: Uri) {
         persist(treeUri)
         val docId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }
-            .onFailure { CrashReporter.recordException(it) }
+            .onFailure { CrashReporter.report(it, "music.addFolder: не розібрали URI папки") }
             .getOrNull() ?: return
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
         runCatching {
@@ -164,7 +165,7 @@ class MusicController(context: Context) {
                     if (library.none { it.uri == uri }) library += LibraryTrack(uri, name)
                 }
             }
-        }.onFailure { CrashReporter.recordException(it) }
+        }.onFailure { CrashReporter.report(it, "music.addFolder: не прочитали вміст папки") }
         saveLibrary()
     }
 
@@ -191,7 +192,9 @@ class MusicController(context: Context) {
 
     fun mode(track: Track): PhaseMode = runCatching {
         PhaseMode.valueOf(prefs.getString("mode_${track.prefKey}", null) ?: defaultMode(track).name)
-    }.onFailure { CrashReporter.recordException(it) }.getOrDefault(defaultMode(track))
+    }.onFailure {
+        CrashReporter.report(it, "music.mode: невідомий режим музики для ${track.prefKey} у налаштуваннях — беремо типовий")
+    }.getOrDefault(defaultMode(track))
 
     fun setMode(track: Track, mode: PhaseMode) {
         prefs.edit().putString("mode_${track.prefKey}", mode.name).apply()
@@ -259,7 +262,9 @@ class MusicController(context: Context) {
                     isLooping = chosen.size == 1
                     prepare()
                 }
-            }.onFailure { CrashReporter.recordException(it) }.getOrNull()
+            }.onFailure {
+                CrashReporter.report(it, "music.startCurrent: свій трек не відкрився — граємо вбудований")
+            }.getOrNull()
         } ?: run {
             // Битый или отозванный URI — не роняем партию, откатываемся на встроенный.
             currentTitle = builtinTitle(track)
@@ -286,7 +291,7 @@ class MusicController(context: Context) {
     }
 
     fun pause() {
-        runCatching { player?.pause() }
+        warnOnFailure("music.pause") { player?.pause() }
         isPlaying = false
     }
 
@@ -294,7 +299,7 @@ class MusicController(context: Context) {
         if (!enabled) return
         val track = currentTrack ?: return
         if (mode(track) == PhaseMode.SILENCE) return
-        if (player == null) startCurrent() else runCatching { player?.start() }
+        if (player == null) startCurrent() else warnOnFailure("music.resume") { player?.start() }
         isPlaying = player != null
     }
 
@@ -314,12 +319,12 @@ class MusicController(context: Context) {
     fun changeVolume(v: Float) {
         volume = v.coerceIn(0f, 1f)
         prefs.edit().putFloat("volume", volume).apply()
-        runCatching { player?.setVolume(volume, volume) }
+        warnOnFailure("music.changeVolume") { player?.setVolume(volume, volume) }
     }
 
     fun sfx(sound: Sfx) {
         if (!enabled) return
-        runCatching { sfxPlayer?.release() }
+        warnOnFailure("music.sfx: release попереднього звуку") { sfxPlayer?.release() }
         sfxPlayer = MediaPlayer.create(app, sound.resId)?.apply {
             setVolume(1f, 1f)
             setOnCompletionListener { it.release(); if (sfxPlayer === it) sfxPlayer = null }
@@ -346,7 +351,7 @@ class MusicController(context: Context) {
                     pcmCache.getOrPut(secondsLeft) { buildCountdownPcm(secondsLeft) }
                 }
                 playPcm(pcm)
-            }.onFailure { CrashReporter.recordException(it) }
+            }.onFailure { CrashReporter.report(it, "music.countdownTick: біп відліку") }
         }
     }
 
@@ -358,7 +363,7 @@ class MusicController(context: Context) {
                     pcmCache.getOrPut(HALFWAY_CACHE_KEY) { buildCountdownPcm(HALFWAY_CACHE_KEY) }
                 }
                 playPcm(pcm)
-            }.onFailure { CrashReporter.recordException(it) }
+            }.onFailure { CrashReporter.report(it, "music.countdownHalfway: біп половини часу") }
         }
     }
 
@@ -370,7 +375,7 @@ class MusicController(context: Context) {
                     pcmCache.getOrPut(0) { buildCountdownPcm(0) }
                 }
                 playPcm(pcm)
-            }.onFailure { CrashReporter.recordException(it) }
+            }.onFailure { CrashReporter.report(it, "music.countdownZero: дзвінок на нулі") }
         }
     }
 
@@ -421,7 +426,7 @@ class MusicController(context: Context) {
                         vibrator.vibrate(180L)
                     }
                 }
-            }.onFailure { CrashReporter.recordException(it) }
+            }.onFailure { CrashReporter.report(it, "music.vibrate: вібрація") }
         }
     }
 
@@ -449,8 +454,8 @@ class MusicController(context: Context) {
             track.play()
             Thread.sleep(durationMs + 80L)
         } finally {
-            runCatching { track.stop() }
-            runCatching { track.release() }
+            warnOnFailure("music.playPcm: stop") { track.stop() }
+            warnOnFailure("music.playPcm: release") { track.release() }
         }
     }
 
@@ -633,7 +638,7 @@ class MusicController(context: Context) {
     }
 
     private fun release() {
-        runCatching {
+        warnOnFailure("music.release") {
             player?.setOnCompletionListener(null)
             player?.stop()
             player?.release()
@@ -648,7 +653,20 @@ class MusicController(context: Context) {
         currentTitle = ""
     }
 
+    /**
+     * Прибирання плеєрів (stop/release/pause на вже зупиненому) законно кидає IllegalStateException —
+     * у GlitchTip це шум, тому тут попередження в лог із контекстом, а не звіт.
+     */
+    private inline fun warnOnFailure(where: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            Log.w(TAG, "$where: ${e.javaClass.simpleName}: ${e.message}", e)
+        }
+    }
+
     private companion object {
+        const val TAG = "Music"
         /** Разделитель «uri‖имя» в prefs: в URI и именах файлов такого символа не бывает. */
         const val SEP = "‖"
         val AUDIO_EXT = setOf("mp3", "ogg", "m4a", "aac", "wav", "flac", "opus", "oga")

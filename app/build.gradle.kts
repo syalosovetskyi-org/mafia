@@ -124,6 +124,8 @@ dependencies {
     implementation("io.sentry:sentry-android:7.14.0")
 
     testImplementation("junit:junit:4.13.2")
+    // Настоящий org.json для тестов разбора истории: в android.jar для unit-тестов он заглушка.
+    testImplementation("org.json:json:20240303")
 
     "playImplementation"(platform("com.google.firebase:firebase-bom:33.7.0"))
     "playImplementation"("com.google.firebase:firebase-crashlytics")
