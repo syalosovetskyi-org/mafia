@@ -11,6 +11,10 @@
         android:supportsRtl="false"
         android:theme="@style/Theme.Mafia">
 
+        <!-- GlitchTip: авто-инит Sentry выключен, SDK поднимает CrashReporter.init() с DSN
+             из BuildConfig (CI-секрет MAFIA_GLITCHTIP_DSN); пустой DSN — отчётов нет. -->
+        <meta-data android:name="io.sentry.auto-init" android:value="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

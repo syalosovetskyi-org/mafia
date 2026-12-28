@@ -28,6 +28,12 @@ val hasReleaseSigning = listOf(
     releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword,
 ).all { !it.isNullOrBlank() } && file(releaseStoreFile!!).exists()
 
+// DSN своего GlitchTip (Sentry-совместимый). В CI — секрет MAFIA_GLITCHTIP_DSN; локально или
+// в форке без секрета пусто — отчёты выключены, сборка не падает (см. crash/GlitchTip.kt).
+val glitchTipDsn: String = providers.environmentVariable("MAFIA_GLITCHTIP_DSN").orNull
+    ?: providers.gradleProperty("mafia.glitchTipDsn").orNull
+    ?: ""
+
 android {
     namespace = "com.serg.mafia"
     compileSdk = 35
@@ -39,6 +45,7 @@ android {
         // CI задаёт версию тегом: -PversionName=1.2.3 -PversionCode=<номер прогона>.
         versionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
         versionName = (findProperty("versionName") as String?) ?: "1.0"
+        buildConfigField("String", "GLITCHTIP_DSN", "\"${glitchTipDsn.trim()}\"")
     }
 
     flavorDimensions += "distribution"
@@ -112,6 +119,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+
+    // Ошибки — в свой GlitchTip (Sentry-совместимый), в обоих flavor'ах.
+    implementation("io.sentry:sentry-android:7.14.0")
 
     testImplementation("junit:junit:4.13.2")
 
