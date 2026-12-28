@@ -52,6 +52,9 @@ import com.serg.mafia.audio.Sfx
 import com.serg.mafia.audio.Track
 import com.serg.mafia.crash.CrashReporter
 import com.serg.mafia.data.PrefsMafiaStore
+import com.serg.mafia.home.HomeGameViewModel
+import com.serg.mafia.home.ui.HomeRoot
+import com.serg.mafia.model.GameType
 import com.serg.mafia.model.GameViewModel
 import com.serg.mafia.model.Phase
 import com.serg.mafia.ui.BestMoveScreen
@@ -61,6 +64,7 @@ import com.serg.mafia.ui.EmptySpeechScreen
 import com.serg.mafia.ui.ErrorRed
 import com.serg.mafia.ui.FoulDialog
 import com.serg.mafia.ui.GameOverScreen
+import com.serg.mafia.ui.GameTypeTabs
 import com.serg.mafia.ui.Gold
 import com.serg.mafia.ui.IntroNightScreen
 import com.serg.mafia.ui.Lang
@@ -87,6 +91,7 @@ import com.serg.mafia.ui.tr
 class MainActivity : ComponentActivity() {
 
     private val vm: GameViewModel by viewModels()
+    private val homeVm: HomeGameViewModel by viewModels()
     private lateinit var music: MusicController
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -109,9 +114,16 @@ class MainActivity : ComponentActivity() {
             music.builtinTitle = { track -> tr(lang, "music_builtin", tr(lang, track.titleKey)) }
             MafiaTheme {
                 CompositionLocalProvider(LocalMusic provides music, LocalLang provides lang) {
-                    Root(vm) { chosen ->
+                    val onLangChange: (Lang) -> Unit = { chosen ->
                         prefs.edit().putString("lang", chosen.code).apply()
                         applyLang(chosen)
+                    }
+                    if (vm.gameType == GameType.HOME) {
+                        HomeRoot(homeVm, onLangChange) {
+                            GameTypeTabs(vm.gameType) { vm.selectGameType(it) }
+                        }
+                    } else {
+                        Root(vm, onLangChange)
                     }
                 }
             }
@@ -120,6 +132,7 @@ class MainActivity : ComponentActivity() {
 
     private fun applyLang(lang: Lang) {
         vm.setLang(lang.code, rawString(lang, "player_n"))
+        homeVm.setLang(lang.code, rawString(lang, "player_n"))
     }
 
     override fun onStop() {

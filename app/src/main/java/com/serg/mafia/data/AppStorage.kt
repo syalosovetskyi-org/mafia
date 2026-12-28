@@ -3,6 +3,7 @@ package com.serg.mafia.data
 import android.content.Context
 import com.serg.mafia.model.Faction
 import com.serg.mafia.model.GamePlayerRecord
+import com.serg.mafia.model.GameType
 import com.serg.mafia.model.GameRecord
 import com.serg.mafia.model.LogEntry
 import com.serg.mafia.model.Role
@@ -24,6 +25,8 @@ interface MafiaStore {
     fun saveHistory(records: List<GameRecord>)
     fun loadTimers(): TimerConfig = TimerConfig()
     fun saveTimers(config: TimerConfig) {}
+    fun loadGameType(): GameType = GameType.DEFAULT
+    fun saveGameType(type: GameType) {}
 }
 
 /** Локальне сховище списку гравців, історії партій та налаштувань таймерів у SharedPreferences (JSON). */
@@ -57,7 +60,17 @@ class PrefsMafiaStore(context: Context) : MafiaStore {
         prefs.edit().putString(KEY_TIMERS, encodeTimers(config)).apply()
     }
 
+    override fun loadGameType(): GameType {
+        val raw = prefs.getString(KEY_GAME_TYPE, null) ?: return GameType.DEFAULT
+        return GameType.fromCode(raw) ?: GameType.DEFAULT
+    }
+
+    override fun saveGameType(type: GameType) {
+        prefs.edit().putString(KEY_GAME_TYPE, type.code).apply()
+    }
+
     companion object {
+        private const val KEY_GAME_TYPE = "game_type"
         private const val PREFS_NAME = "mafia_tournament_store"
         private const val KEY_ROSTER = "roster_json"
         private const val KEY_HISTORY = "history_json"

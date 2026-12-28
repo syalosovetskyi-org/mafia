@@ -42,8 +42,30 @@ class GameViewModel(
             history.firstOrNull { it.id == s.currentGameId }
         } else null
 
+    /** Обраний тип гри (зберігається в налаштуваннях). HOME веде окремий рушій `com.serg.mafia.home`. */
+    var gameType by mutableStateOf(store?.loadGameType() ?: GameType.DEFAULT)
+        private set
+
     init {
+        applyGameTypeToSetup(gameType)
         savedStateHandle?.set(KEY_STATE, s)
+    }
+
+    /** Перемкнути тип гри на екрані підготовки. Правила ФІІМ не змінюються: тип лише вмикає `nonClassic`. */
+    fun selectGameType(type: GameType) {
+        gameType = type
+        store?.saveGameType(type)
+        applyGameTypeToSetup(type)
+    }
+
+    private fun applyGameTypeToSetup(type: GameType) {
+        // Посеред партії склад не чіпаємо — тип застосується до наступної.
+        if (s.phase != Phase.SETUP) return
+        when (type) {
+            GameType.CLASSIC -> if (s.setup.nonClassic) updateSetup { it.copy(nonClassic = false) }
+            GameType.NON_CLASSIC -> if (!s.setup.nonClassic) updateSetup { it.copy(nonClassic = true) }
+            GameType.HOME -> Unit // домашня партія має свій склад у HomeGameViewModel
+        }
     }
 
     companion object {
@@ -57,6 +79,8 @@ class GameViewModel(
         history = newStore.loadHistory()
         val loadedTimers = newStore.loadTimers()
         s = s.copy(setup = s.setup.copy(timers = loadedTimers))
+        gameType = newStore.loadGameType()
+        applyGameTypeToSetup(gameType)
     }
 
     var defaultNamePattern: String = "Player %d"

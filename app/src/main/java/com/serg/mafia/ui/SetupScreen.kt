@@ -68,27 +68,7 @@ fun SetupScreen(vm: GameViewModel) {
     ) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                // Перемикач режиму: Класичний (ФІІМ) / Некласичний
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Surface1)
-                        .border(1.dp, CardBorder, RoundedCornerShape(14.dp))
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    ModeTab(
-                        label = t("mode_classic"),
-                        active = !setup.nonClassic,
-                        modifier = Modifier.weight(1f),
-                    ) { vm.updateSetup { it.copy(nonClassic = false) } }
-                    ModeTab(
-                        label = t("mode_nonclassic"),
-                        active = setup.nonClassic,
-                        modifier = Modifier.weight(1f),
-                    ) { vm.updateSetup { it.copy(nonClassic = true) } }
-                }
+                GameTypeTabs(vm.gameType) { vm.selectGameType(it) }
             }
             item {
                 Row(
@@ -363,26 +343,6 @@ fun SetupScreen(vm: GameViewModel) {
     if (standingsOpen) StandingsDialog(vm) { standingsOpen = false }
     if (historyOpen) HistoryDialog(vm) { historyOpen = false }
     if (timersOpen) TimersDialog(vm) { timersOpen = false }
-}
-
-@Composable
-private fun ModeTab(label: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(
-        modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (active) Gold else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
-            color = if (active) Ink else Muted,
-            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-            fontSize = 13.sp,
-            maxLines = 1,
-        )
-    }
 }
 
 @Composable
