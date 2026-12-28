@@ -1,6 +1,13 @@
 package com.serg.mafia.home.ui
 
-import com.serg.mafia.ui.*
+import com.serg.mafia.ui.BlackTeam
+import com.serg.mafia.ui.Blood
+import com.serg.mafia.ui.ErrorRed
+import com.serg.mafia.ui.Gold
+import com.serg.mafia.ui.Moon
+import com.serg.mafia.ui.Muted
+import com.serg.mafia.ui.Surface2
+import com.serg.mafia.ui.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

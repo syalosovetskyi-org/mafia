@@ -1,13 +1,12 @@
 package com.serg.mafia.home.ui
 
-import com.serg.mafia.ui.*
+import com.serg.mafia.ui.BlackTeam
+import com.serg.mafia.ui.ManiacTeam
+import com.serg.mafia.ui.RedTeam
 import androidx.compose.ui.graphics.Color
 import com.serg.mafia.R
 import com.serg.mafia.home.Faction
 import com.serg.mafia.home.Role
-import com.serg.mafia.ui.BlackTeam
-import com.serg.mafia.ui.ManiacTeam
-import com.serg.mafia.ui.RedTeam
 
 
 fun factionColor(f: Faction): Color = when (f) {

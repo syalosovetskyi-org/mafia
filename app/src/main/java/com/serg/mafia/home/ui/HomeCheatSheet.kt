@@ -1,6 +1,10 @@
 package com.serg.mafia.home.ui
 
-import com.serg.mafia.ui.*
+import com.serg.mafia.ui.Gold
+import com.serg.mafia.ui.Moon
+import com.serg.mafia.ui.Muted
+import com.serg.mafia.ui.Surface1
+import com.serg.mafia.ui.t
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background

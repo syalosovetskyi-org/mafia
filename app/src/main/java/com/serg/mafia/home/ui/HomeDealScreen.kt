@@ -1,6 +1,10 @@
 package com.serg.mafia.home.ui
 
-import com.serg.mafia.ui.*
+import com.serg.mafia.ui.Gold
+import com.serg.mafia.ui.Muted
+import com.serg.mafia.ui.Surface1
+import com.serg.mafia.ui.Surface2
+import com.serg.mafia.ui.t
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
