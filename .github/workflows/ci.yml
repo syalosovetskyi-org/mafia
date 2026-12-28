@@ -58,6 +58,9 @@ jobs:
         run: ./gradlew --no-daemon testPersonalDebugUnitTest testPlayDebugUnitTest
 
       - name: Отладочная сборка
+        env:
+          # DSN своего GlitchTip; пустой (PR из форка) — отчёты выключены, сборка не падает.
+          MAFIA_GLITCHTIP_DSN: ${{ secrets.MAFIA_GLITCHTIP_DSN }}
         run: ./gradlew --no-daemon assembleDebug
 
       - uses: actions/upload-artifact@v7

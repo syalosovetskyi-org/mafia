@@ -7,12 +7,14 @@ import com.serg.mafia.BuildConfig
 
 /**
  * Реализация для flavor play.
- * Отправляет ошибки в Firebase Crashlytics только в release-сборке.
+ * Ошибки уходят в свой GlitchTip Сержа (оба flavor'а, см. [GlitchTip]) и, как раньше,
+ * в Firebase Crashlytics — только в release-сборке.
  */
 object CrashReporter {
     private const val TAG = "CrashReporter"
 
     fun init(context: Context) {
+        GlitchTip.init(context)
         try {
             // Включен сбор только в release: setCrashlyticsCollectionEnabled(!BuildConfig.DEBUG)
             FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(!BuildConfig.DEBUG)
@@ -22,7 +24,13 @@ object CrashReporter {
     }
 
     fun recordException(throwable: Throwable) {
-        Log.w(TAG, "Caught exception: ${throwable.message}", throwable)
+        report(throwable, null)
+    }
+
+    /** Ошибка с контекстом «что делали» — для лога и тега where в GlitchTip. */
+    fun report(throwable: Throwable, where: String?) {
+        Log.w(TAG, "Caught exception${where?.let { " ($it)" } ?: ""}: ${throwable.message}", throwable)
+        GlitchTip.capture(throwable, where)
         try {
             FirebaseCrashlytics.getInstance().recordException(scrub(throwable))
         } catch (e: Throwable) {
@@ -34,18 +42,11 @@ object CrashReporter {
      * В Crashlytics уходят только класс исключения и стек: сообщения исключений
      * (пути файлов, имена игроков, ответы плееров) остаются в локальном логе.
      */
-    internal fun scrub(failure: Throwable, depth: Int = 0): Throwable {
-        val scrubbed = ScrubbedException(failure.javaClass.name)
-        scrubbed.stackTrace = failure.stackTrace
-        val cause = failure.cause
-        if (cause != null && cause !== failure && depth < 8) scrubbed.initCause(scrub(cause, depth + 1))
-        return scrubbed
-    }
-
-    internal class ScrubbedException(originalClass: String) : Exception(originalClass)
+    internal fun scrub(failure: Throwable, depth: Int = 0): Throwable = GlitchTip.scrub(failure, depth)
 
     fun log(message: String) {
         Log.i(TAG, message)
+        GlitchTip.breadcrumb(message)
         try {
             FirebaseCrashlytics.getInstance().log(message)
         } catch (e: Throwable) {

@@ -91,6 +91,8 @@ jobs:
           MAFIA_KEYSTORE_PASSWORD: ${{ secrets.MAFIA_KEYSTORE_PASSWORD }}
           MAFIA_KEY_ALIAS: ${{ secrets.MAFIA_KEY_ALIAS }}
           MAFIA_KEY_PASSWORD: ${{ secrets.MAFIA_KEYSTORE_PASSWORD }}
+          # Ошибки релиза — в свой GlitchTip (оба flavor'а).
+          MAFIA_GLITCHTIP_DSN: ${{ secrets.MAFIA_GLITCHTIP_DSN }}
         run: |
           set -eu
           ./gradlew --no-daemon assembleRelease \
