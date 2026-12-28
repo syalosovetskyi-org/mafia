@@ -233,7 +233,7 @@ fun SpeechScreen(vm: HomeGameViewModel, intro: Boolean) {
 @Composable
 fun PickPlayerDialog(
     title: String,
-    players: List<com.serg.mafia.model.Player>,
+    players: List<com.serg.mafia.home.Player>,
     onDismiss: () -> Unit,
     onPick: (Int) -> Unit,
     selectedId: Int? = null,
