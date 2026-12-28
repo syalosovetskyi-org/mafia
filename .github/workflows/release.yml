@@ -84,7 +84,7 @@ jobs:
           echo "Собираем версию $VERSION (versionCode ${{ github.run_number }})"
 
       - name: Тесты логики ведущего
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: ./gradlew --no-daemon testPersonalDebugUnitTest testPlayDebugUnitTest
 
       - name: Сборка подписанного APK
         env:
@@ -97,16 +97,22 @@ jobs:
           set -eu
           ./gradlew --no-daemon assembleRelease \
             -PversionName="$APP_VERSION" -PversionCode=${{ github.run_number }}
+          # Два flavor'а: personal (com.serg.mafia.personal, ставится рядом)
+          # и play (com.serg.mafia). У каждого свой выходной путь.
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk "out/mafia-$APP_VERSION.apk"
+          for f in personal play; do
+            cp "app/build/outputs/apk/$f/release/app-$f-release.apk" "out/mafia-$f-$APP_VERSION.apk"
+          done
           ls -la out
 
       - name: Проверить, что APK подписан релизным ключом
         run: |
           set -eu
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          "$APKSIGNER" verify --print-certs "out/mafia-$APP_VERSION.apk" | tee signer.txt
-          grep -q "CN=Serhii Yalosovetskyi" signer.txt
+          for apk in out/*.apk; do
+            "$APKSIGNER" verify --print-certs "$apk" | tee signer.txt
+            grep -q "CN=Serhii Yalosovetskyi" signer.txt
+          done
 
       - name: Релиз в GitHub
         if: github.event_name == 'push'
@@ -114,12 +120,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          BODY=$(printf 'Мафия %s — приложение-ведущий.\n\nПодписано релизным ключом, собрано из %s.\nAPK ниже: скачать и установить на телефон.' "$APP_VERSION" "$GITHUB_SHA")
+          BODY=$(printf 'Мафия %s — приложение-ведущий.\n\nПодписано релизным ключом, собрано из %s.\nAPK ниже: mafia-personal — личная сборка, mafia-play — как в Google Play.' "$APP_VERSION" "$GITHUB_SHA")
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \
             --title "Мафия $APP_VERSION" \
             --notes "$BODY" \
-            "out/mafia-$APP_VERSION.apk"
+            out/*.apk
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets \
             --jq '.assets[] | "asset: \(.url)"'
 
