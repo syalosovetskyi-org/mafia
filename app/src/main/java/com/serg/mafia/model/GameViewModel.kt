@@ -1161,7 +1161,7 @@ class GameViewModel(
                         add(
                             LogEntry(
                                 "log_sheriff_check",
-                                listOf(target.id + 1, target.name, if (sheriffResult.second.isRed) "червоний" else "чорний"),
+                                listOf(target.id + 1, target.name, if (sheriffResult.second.isRed) "faction_red" else "faction_black"),
                             ),
                         )
                     }
@@ -1532,7 +1532,7 @@ class GameViewModel(
             isDraw = false,
             ppkReason = true,
             lastSpeechQueue = emptyList(),
-            log = s.log + LogEntry("log_ppk", listOf(if (winner == Faction.RED) "місто" else "мафія")),
+            log = s.log + LogEntry("log_ppk", listOf(if (winner == Faction.RED) "ppk_side_red" else "ppk_side_black")),
         )
         s = finished
         saveCurrentGameRecord(finished)

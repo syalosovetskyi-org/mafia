@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.serg.mafia.model.GameViewModel
 
 @Composable
-fun SetupScreen(vm: GameViewModel) {
+fun SetupScreen(vm: GameViewModel, onLangChange: (Lang) -> Unit = {}) {
     val setup = vm.s.setup
     var rosterOpen by remember { mutableStateOf(false) }
     var standingsOpen by remember { mutableStateOf(false) }
@@ -316,6 +316,11 @@ fun SetupScreen(vm: GameViewModel) {
                             }
                         }
                     }
+                }
+            }
+            item {
+                SectionCard(t("language")) {
+                    LanguagePicker(setup.lang, onLangChange)
                 }
             }
         }

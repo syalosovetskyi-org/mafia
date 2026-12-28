@@ -3,8 +3,8 @@ package com.serg.mafia.home.ui
 import com.serg.mafia.ui.BlackTeam
 import com.serg.mafia.ui.ErrorRed
 import com.serg.mafia.ui.Gold
-import com.serg.mafia.ui.Ink
 import com.serg.mafia.ui.Lang
+import com.serg.mafia.ui.LanguagePicker
 import com.serg.mafia.ui.Muted
 import com.serg.mafia.ui.RedTeam
 import com.serg.mafia.ui.Surface1
@@ -208,27 +208,7 @@ fun SetupScreen(
             }
             item {
                 SectionCard(t("language")) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Lang.entries.forEach { lang ->
-                            val active = setup.lang == lang.code
-                            Text(
-                                lang.label,
-                                color = if (active) Ink else Color(0xFFEDE7F2),
-                                fontSize = 14.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (active) Gold else Surface2)
-                                    .selectable(selected = active, role = SemanticsRole.RadioButton) { onLangChange(lang) }
-                                    .padding(vertical = 12.dp),
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    }
+                    LanguagePicker(setup.lang, onLangChange)
                 }
             }
             item {

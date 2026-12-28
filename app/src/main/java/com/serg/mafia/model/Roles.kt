@@ -191,4 +191,9 @@ data class Setup(
 fun defaultNames(n: Int = FiimRules.PLAYER_COUNT, pattern: String = "Гравець %d"): List<String> =
     (1..n).map { String.format(pattern, it) }
 
-private fun defaultLang(): String = "uk"
+/** Мова за замовчуванням — мова системи (uk/ru/en), інакше англійська. */
+private fun defaultLang(): String = when (java.util.Locale.getDefault().language) {
+    "uk" -> "uk"
+    "ru" -> "ru"
+    else -> "en"
+}

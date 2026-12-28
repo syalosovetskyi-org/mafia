@@ -263,7 +263,7 @@ private fun Root(vm: GameViewModel, onLangChange: (Lang) -> Unit) {
     CompositionLocalProvider(LocalHeaderActions provides headerActions) {
         Box(Modifier.fillMaxSize()) {
             when (s.phase) {
-                Phase.SETUP -> SetupScreen(vm)
+                Phase.SETUP -> SetupScreen(vm, onLangChange)
                 Phase.DEAL -> DealScreen(vm)
                 Phase.FIRST_NIGHT -> IntroNightScreen(vm)
                 Phase.DAY -> if (s.speakerId != null) SpeechScreen(vm) else EmptySpeechScreen(vm)

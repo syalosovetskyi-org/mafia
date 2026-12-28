@@ -66,11 +66,14 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Форматує запис журналу, переводячи ключі ролей всередині args (наприклад, log_deal_role). */
+/** Аргументи журналу з такими префіксами — ключі словника, їх перекладаємо мовою показу. */
+private val LOG_ARG_KEY_PREFIXES = listOf("role_", "faction_", "ppk_side_")
+
+/** Форматує запис журналу, переводячи ключі ролей і сторін всередині args (наприклад, log_deal_role). */
 @Composable
 fun formatLogLine(entry: LogEntry): String {
     val resolvedArgs = entry.args.map { arg ->
-        if (arg is String && arg.startsWith("role_")) t(arg) else arg
+        if (arg is String && LOG_ARG_KEY_PREFIXES.any { arg.startsWith(it) }) t(arg) else arg
     }
     return t(entry.key, *resolvedArgs.toTypedArray())
 }

@@ -9,24 +9,78 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Перевірка українського словника (зараз підтримується лише UK). */
+/** Перевірка словника: українська — основна, російська та англійська мають кожен ключ. */
 class I18nTest {
 
     @Test
-    fun `у кожної ролі є назва і підказка українською`() {
+    fun `у кожної ролі є назва і підказка всіма мовами`() {
         Role.entries.forEach { role ->
-            assertTrue(role.titleKey in STRINGS[Lang.UK]!!)
-            assertTrue(role.hintKey in STRINGS[Lang.UK]!!)
+            Lang.entries.forEach { lang ->
+                assertTrue(role.titleKey in STRINGS[lang]!!)
+                assertTrue(role.hintKey in STRINGS[lang]!!)
+            }
         }
     }
 
     @Test
-    fun `мова інтерфейсу завжди українська`() {
-        assertEquals(listOf(Lang.UK), Lang.entries)
-        assertEquals(Lang.UK, Lang.of(null))
-        assertEquals(Lang.UK, Lang.of("ru"))
-        assertEquals(Lang.UK, Lang.of("en"))
+    fun `є три мови інтерфейсу — українська, російська, англійська`() {
+        assertEquals(listOf(Lang.UK, Lang.RU, Lang.EN), Lang.entries)
         assertEquals(Lang.UK, Lang.of("uk"))
+        assertEquals(Lang.RU, Lang.of("ru"))
+        assertEquals(Lang.EN, Lang.of("en"))
+        assertEquals(Lang.defaultLang(), Lang.of(null))
+        assertEquals(Lang.defaultLang(), Lang.of("de"))
+    }
+
+    @Test
+    fun `у кожної мови є кожен ключ, і зайвих немає`() {
+        val uk = STRINGS[Lang.UK]!!.keys
+        Lang.entries.forEach { lang ->
+            val keys = STRINGS[lang]!!.keys
+            assertEquals("${lang.code}: бракує ключів", emptySet<String>(), uk - keys)
+            assertEquals("${lang.code}: зайві ключі", emptySet<String>(), keys - uk)
+        }
+    }
+
+    @Test
+    fun `у перекладах стільки ж підстановок, скільки в українському`() {
+        val spec = Regex("""%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[sdfx]""")
+        val uk = STRINGS[Lang.UK]!!
+        val issues = mutableListOf<String>()
+        listOf(Lang.RU, Lang.EN).forEach { lang ->
+            STRINGS[lang]!!.forEach { (key, value) ->
+                val expected = spec.findAll(uk[key] ?: "").map { it.value }.toList()
+                val actual = spec.findAll(value).map { it.value }.toList()
+                if (expected != actual) issues += "${lang.code}.$key: $expected != $actual"
+            }
+        }
+        assertTrue("Розбіжність підстановок: $issues", issues.isEmpty())
+    }
+
+    @Test
+    fun `російські рядки без українських літер, англійські без кирилиці`() {
+        val ukLetters = Regex("[іїєґІЇЄҐ]")
+        val cyrillic = Regex("[а-яА-ЯёЁіїєґІЇЄҐ]")
+        val ru = STRINGS[Lang.RU]!!.filterValues { ukLetters.containsMatchIn(it) }
+        val en = STRINGS[Lang.EN]!!.filterValues { cyrillic.containsMatchIn(it) }
+        assertTrue("RU з українськими літерами: $ru", ru.isEmpty())
+        assertTrue("EN з кирилицею: $en", en.isEmpty())
+    }
+
+    @Test
+    fun `у кожної ролі домашньої гри є назва і підказка всіма мовами`() {
+        com.serg.mafia.home.Role.entries.forEach { role ->
+            Lang.entries.forEach { lang ->
+                assertTrue(role.titleKey in STRINGS[lang]!!)
+                assertTrue(role.hintKey in STRINGS[lang]!!)
+            }
+        }
+    }
+
+    @Test
+    fun `переклад показується потрібною мовою`() {
+        assertEquals("Игрок 3", tr(Lang.RU, "player_n", 3))
+        assertEquals("Player 3", tr(Lang.EN, "player_n", 3))
     }
 
     @Test
